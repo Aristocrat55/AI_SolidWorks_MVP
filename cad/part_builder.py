@@ -59,6 +59,41 @@ def create_test_block(
          half_w,  half_h, 0.0
     )
 
+    # Выбираем начало координат эскиза.
+    model.ClearSelection2(True)
+
+    origin_selected = model.Extension.SelectByID2(
+        "",
+        "EXTSKETCHPOINT",
+        0.0, 0.0, 0.0,
+        False,
+        6,
+        callout,
+        0
+    )
+
+    if not origin_selected:
+        raise RuntimeError(
+            "Не удалось выбрать начало координат эскиза."
+        )
+
+    # Автоматически определяем эскиз.
+    sketch_mgr.FullyDefineSketch(
+        True, True, 6, True, 1,
+        callout, 1, callout, 1, 1
+    )
+
+    # Проверяем статус эскиза.
+    sketch_status = sketch_mgr.ActiveSketch.GetConstrainedStatus
+
+    if sketch_status != 3:
+        raise RuntimeError(
+            f"Эскиз не полностью определён. Статус: {sketch_status}"
+        )
+
+    print("Эскиз полностью определён.")
+
+    # Завершаем редактирование эскиза.
     sketch_mgr.InsertSketch(True)
 
     # Создаём Boss-Extrude.
