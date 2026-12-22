@@ -8,3 +8,5 @@ output/~$*
 output/Block_Retry.SLDPRT
 output/Save_Test4.SLDPRT
 output/test_write.txt
+
+output/*.SLDPRT
