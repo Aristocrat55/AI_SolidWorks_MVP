@@ -3,20 +3,32 @@ import pythoncom
 from win32com.client import VARIANT
 
 from app.config import (
-    MM_TO_M, PART_WIDTH_MM, PART_HEIGHT_MM, PART_DEPTH_MM, PART_NAME
+    MM_TO_M,
+    PART_WIDTH_MM,
+    PART_HEIGHT_MM,
+    PART_DEPTH_MM,
+    PART_NAME
 )
 from cad.solidworks_connector import get_new_part
 
 
-def create_test_block(app, output_dir: Path):
+def create_test_block(
+    app,
+    output_dir: Path,
+    width_mm=PART_WIDTH_MM,
+    height_mm=PART_HEIGHT_MM,
+    depth_mm=PART_DEPTH_MM,
+    part_name=PART_NAME
+):
     """
-    Создаёт тестовую параметрическую деталь:
-    прямоугольный эскиз на Front Plane + Boss-Extrude 20 мм.
+    Создаёт параметрическую деталь:
+    прямоугольный эскиз на Front Plane + Boss-Extrude.
 
     SOLIDWORKS API ожидает длины в метрах.
     """
+
     model = get_new_part(app)
-    model_name = PART_NAME
+    model_name = part_name
 
     # Выбираем базовую плоскость.
     callout = VARIANT(pythoncom.VT_DISPATCH, None)
@@ -37,21 +49,21 @@ def create_test_block(app, output_dir: Path):
     sketch_mgr = model.SketchManager
     sketch_mgr.InsertSketch(True)
 
-    half_w = (PART_WIDTH_MM * MM_TO_M) / 2.0
-    half_h = (PART_HEIGHT_MM * MM_TO_M) / 2.0
+    # Переводим размеры из миллиметров в метры.
+    half_w = (width_mm * MM_TO_M) / 2.0
+    half_h = (height_mm * MM_TO_M) / 2.0
 
-    # Прямоугольник по центру начала координат.
+    # Создаём прямоугольник по центру начала координат.
     sketch_mgr.CreateCornerRectangle(
         -half_w, -half_h, 0.0,
          half_w,  half_h, 0.0
     )
+
     sketch_mgr.InsertSketch(True)
 
-    #model.ClearSelection2(True)
+    # Создаём Boss-Extrude.
+    depth = depth_mm * MM_TO_M
 
-    # FeatureExtrusion2:
-    # Blind end condition = 0; depth задаётся в метрах.
-    depth = PART_DEPTH_MM * MM_TO_M
     feature = model.FeatureManager.FeatureExtrusion2(
         True,       # Sd: создать выступ
         False,      # Flip
@@ -84,10 +96,11 @@ def create_test_block(app, output_dir: Path):
             "Проверьте, что эскиз замкнут и корректно выбран."
         )
 
-    #model.EditRebuild3()
+    # Перестраиваем модель и подгоняем масштаб.
     model.EditRebuild3
     model.ViewZoomtofit2()
 
+    # Сохраняем деталь.
     output_dir.mkdir(parents=True, exist_ok=True)
     target = output_dir / f"{model_name}.SLDPRT"
 
@@ -95,7 +108,6 @@ def create_test_block(app, output_dir: Path):
     print("Model title:", model.GetTitle)
     print("Model path:", model.GetPathName)
 
-    # swSaveAsCurrentVersion = 0; silent = 1; saveAsCopy = 0
     saved = model.SaveAs(str(target))
 
     if not saved:
