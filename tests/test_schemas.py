@@ -3,7 +3,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from ai.schemas import RectangleProfile, CircleProfile
+from ai.schemas import RectangleProfile, CircleProfile, CADPlan
 
 
 # ============================================================
@@ -193,4 +193,191 @@ def test_circle_profile_serializes_to_json():
     assert data == {
         "type": "circle",
         "radius": 25.0
+    }
+
+
+# ============================================================
+# CADPlan tests
+# ============================================================
+
+def test_cad_plan_accepts_rectangle_profile():
+    profile = RectangleProfile(width=100.0, height=60.0)
+
+    plan = CADPlan(
+        part_name="Test_Rectangle",
+        profile=profile,
+        extrusion_depth=20.0
+    )
+
+    assert plan.part_name == "Test_Rectangle"
+    assert isinstance(plan.profile, RectangleProfile)
+    assert plan.extrusion_depth == 20.0
+
+
+def test_cad_plan_accepts_circle_profile():
+    profile = CircleProfile(radius=25.0)
+
+    plan = CADPlan(
+        part_name="Test_Cylinder",
+        profile=profile,
+        extrusion_depth=50.0
+    )
+
+    assert plan.part_name == "Test_Cylinder"
+    assert isinstance(plan.profile, CircleProfile)
+    assert plan.extrusion_depth == 50.0
+
+
+def test_cad_plan_rejects_empty_part_name():
+    profile = RectangleProfile(width=100.0, height=60.0)
+
+    with pytest.raises(ValidationError):
+        CADPlan(
+            part_name="",
+            profile=profile,
+            extrusion_depth=20.0
+        )
+
+
+def test_cad_plan_rejects_whitespace_part_name():
+    profile = RectangleProfile(width=100.0, height=60.0)
+
+    with pytest.raises(ValidationError):
+        CADPlan(
+            part_name="   ",
+            profile=profile,
+            extrusion_depth=20.0
+        )
+
+
+def test_cad_plan_rejects_zero_extrusion_depth():
+    profile = RectangleProfile(width=100.0, height=60.0)
+
+    with pytest.raises(ValidationError):
+        CADPlan(
+            part_name="Test_Part",
+            profile=profile,
+            extrusion_depth=0.0
+        )
+
+
+def test_cad_plan_rejects_negative_extrusion_depth():
+    profile = RectangleProfile(width=100.0, height=60.0)
+
+    with pytest.raises(ValidationError):
+        CADPlan(
+            part_name="Test_Part",
+            profile=profile,
+            extrusion_depth=-20.0
+        )
+
+
+def test_cad_plan_rejects_string_extrusion_depth():
+    profile = RectangleProfile(width=100.0, height=60.0)
+
+    with pytest.raises(ValidationError):
+        CADPlan(
+            part_name="Test_Part",
+            profile=profile,
+            extrusion_depth="20"
+        )
+
+
+def test_cad_plan_rejects_infinite_extrusion_depth():
+    profile = RectangleProfile(width=100.0, height=60.0)
+
+    with pytest.raises(ValidationError):
+        CADPlan(
+            part_name="Test_Part",
+            profile=profile,
+            extrusion_depth=float("inf")
+        )
+
+
+def test_cad_plan_rejects_nan_extrusion_depth():
+    profile = RectangleProfile(width=100.0, height=60.0)
+
+    with pytest.raises(ValidationError):
+        CADPlan(
+            part_name="Test_Part",
+            profile=profile,
+            extrusion_depth=float("nan")
+        )
+
+
+def test_cad_plan_rejects_extra_fields():
+    profile = RectangleProfile(width=100.0, height=60.0)
+
+    with pytest.raises(ValidationError):
+        CADPlan(
+            part_name="Test_Part",
+            profile=profile,
+            extrusion_depth=20.0,
+            material="Steel"
+        )
+
+
+def test_cad_plan_is_immutable():
+    profile = RectangleProfile(width=100.0, height=60.0)
+
+    plan = CADPlan(
+        part_name="Test_Part",
+        profile=profile,
+        extrusion_depth=20.0
+    )
+
+    with pytest.raises(ValidationError):
+        plan.extrusion_depth = 30.0
+
+
+def test_cad_plan_rejects_invalid_profile_type():
+    with pytest.raises(ValidationError):
+        CADPlan(
+            part_name="Test_Part",
+            profile={
+                "type": "triangle",
+                "radius": 25.0
+            },
+            extrusion_depth=20.0
+        )
+
+
+def test_cad_plan_serializes_rectangle_profile_to_dict():
+    profile = RectangleProfile(width=100.0, height=60.0)
+
+    plan = CADPlan(
+        part_name="Test_Rectangle",
+        profile=profile,
+        extrusion_depth=20.0
+    )
+
+    assert plan.model_dump() == {
+        "part_name": "Test_Rectangle",
+        "profile": {
+            "type": "rectangle",
+            "width": 100.0,
+            "height": 60.0
+        },
+        "extrusion_depth": 20.0
+    }
+
+
+def test_cad_plan_serializes_circle_profile_to_json():
+    profile = CircleProfile(radius=25.0)
+
+    plan = CADPlan(
+        part_name="Test_Cylinder",
+        profile=profile,
+        extrusion_depth=50.0
+    )
+
+    data = json.loads(plan.model_dump_json())
+
+    assert data == {
+        "part_name": "Test_Cylinder",
+        "profile": {
+            "type": "circle",
+            "radius": 25.0
+        },
+        "extrusion_depth": 50.0
     }
